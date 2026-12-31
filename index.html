@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Everyday groove</title>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Newsreader:opsz,wght@6..72,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;height:100dvh;overflow:hidden;background:#171015;color:#efe9e1;font:16px Newsreader,serif}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:calc(14px + env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;gap:12px}
+input{font:inherit;width:150px;background:none;color:inherit;border:0;border-bottom:1px solid #efe9e166}
+footer{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center}
+h1{font:800 2rem/1 'Big Shoulders Display',sans-serif;margin:4px 0}p{margin:4px}
+button,a.b{font:inherit;color:inherit;background:none;border:1px solid #efe9e155;border-radius:40px;padding:8px 20px;margin:8px 4px 0;text-decoration:none;cursor:pointer}
+#look{position:fixed;inset:0;background:#171015f5;overflow:auto;text-align:center;padding:24px 16px}#look[hidden]{display:none}
+#look img,#look .ph{width:min(86vw,46vh);aspect-ratio:1;box-shadow:0 30px 60px #000a;background:#8a3b2e;display:block;margin:auto}#look iframe{width:min(100%,420px);height:152px;border:0;margin-top:8px}
+.sleeve{position:relative;width:min(70vw,42vh);margin:8px auto;transform:translateX(-10%);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+#look .sleeve img,#look .sleeve .ph{width:100%;position:relative}
+.disc{position:absolute;inset:3%;border-radius:50%;background:radial-gradient(circle,#b59a6a 0 17%,#0000 17.5%),repeating-radial-gradient(circle,#0b0a0b 0 2px,#2a262a 3px 4px);box-shadow:0 0 0 1px #fff3;animation:out .9s .25s cubic-bezier(.2,1,.3,1) forwards}
+.disc:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000,#fff3,#0000 25%,#0000 50%,#fff2,#0000 75%);animation:spin 2s linear infinite}
+@keyframes out{to{transform:translateX(30%)}}@keyframes spin{to{transform:rotate(1turn)}}@keyframes pop{from{opacity:0;transform:translateX(-10%) scale(.6)}}
+#spin{background:#b59a6a;color:#171015;border:0;min-height:44px}
+@media(prefers-reduced-motion){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+#browse{position:fixed;inset:0;z-index:2;background:#171015f7;overflow:auto;padding:20px 16px}#browse[hidden]{display:none}
+#list button{display:flex;justify-content:space-between;width:100%;margin:6px 0;animation:rise .4s both}@keyframes rise{from{opacity:0;transform:translateX(40px) skewX(-8deg)}}
+.bg{position:fixed;inset:-20%;z-index:-1;background-size:cover;filter:blur(45px);opacity:.45;animation:drift 12s ease-in-out infinite alternate}@keyframes drift{to{transform:rotate(12deg) scale(1.25)}}
+.ch{display:inline-block;animation:drop .6s cubic-bezier(.2,1.8,.4,1) both;white-space:pre}@keyframes drop{from{opacity:0;transform:translateY(-.8em) rotate(14deg)}}
+.who img{width:88px;height:88px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #b59a6a;animation:pop .6s}
+.eq{display:flex;gap:4px;justify-content:center;height:26px;align-items:end;margin:6px}.eq i{width:5px;background:#b59a6a;height:100%;transform-origin:bottom;animation:eq .5s ease-in-out infinite alternate}@keyframes eq{to{transform:scaleY(.2)}}
+</style></head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
+<header><button id="rooms">Rooms</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
+<footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button></footer>
+<div id="browse" hidden><button id="shut">Close</button> <input id="who" placeholder="Find an artist" aria-label="Find an artist"><div id="list"></div></div>
+<div id="look" role="dialog" aria-modal="true" hidden></div>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+<script>
+let API,ctl,every=[];window.onSpotifyIframeApiReady=a=>API=a;
+const CHORUS={}; // exact chorus starts, in seconds: {trackId: 52}
+function letters(el,t){el.setAttribute("aria-label",t);el.replaceChildren(...[...t].map((ch,i)=>{const e=document.createElement("span");e.className="ch";e.textContent=ch;e.style.animationDelay=Math.min(i*22,600)+"ms";return e}))}
+const WATCH=['easekid','adeee','psamuel','makamusic','indi']; // add more names here
+const $=s=>document.querySelector(s),c=$('#c'),x=c.getContext('2d'),STEP=.38,imgs=new Map();
+let songs=[],pos=0,goal=0,vel=0,drag=null,W,H,cur=-1,dirty=true,ang=0,angV=0,lit=0,pending=null;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const rank=s=>{const n=s.artist.toLowerCase().split(', ');return n.includes('easekid')?0:n.some(a=>WATCH.includes(a))?1:2};
+const ROOMS=['Easekid, to watch in 2027','To watch in 2027','On everyday rotation'];
+function size(){const r=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0);dirty=true}
+addEventListener('resize',size);size();
+// a point on the inside of a round wall
+const pt=(a,y)=>{const f=Math.min(W*.38,H*.23)*1.9,z=Math.max(130,900*Math.cos(a)-350-170*Math.sin(a));return[W/2+f*900*Math.sin(a)/z,H*.4+f*y/z,f/z]};
+function band(y1,y2,fill){x.beginPath();for(let a=-1.3;a<=1.3;a+=.1)x.lineTo(...pt(a,y1).slice(0,2));for(let a=1.3;a>=-1.3;a-=.1)x.lineTo(...pt(a,y2).slice(0,2));x.fillStyle=fill;x.fill()}
+function img(s){if(!s.cover)return null;let m=imgs.get(s.cover);if(!m){m=new Image();m.onload=()=>dirty=true;m.src=s.cover;imgs.set(s.cover,m)}return m.complete&&m.naturalWidth?m:null}
+function draw(){
+ x.fillStyle='#171015';x.fillRect(0,0,W,H);
+ band(-330,300,'#e9e2d8');band(300,1400,'#2b2027');band(292,306,'#b59a6a');
+ const n=songs.length,mid=Math.round(pos);
+ for(let k=-4;k<=4;k++){
+  const i=mid+k;if(!n||i<0||i>=n)continue;const a=(i-pos)*STEP;if(Math.abs(a)>1.15)continue;
+  const[cx,cy,sc]=pt(a,-20),g=x.createRadialGradient(cx,cy-60*sc,0,cx,cy,280*sc);g.addColorStop(0,'#fffaf0cc');g.addColorStop(1,'#fffaf000');x.fillStyle=g;x.fillRect(cx-280*sc,cy-280*sc,560*sc,560*sc);
+  const s=songs[i],m=img(s),N=10,half=.16,[tx,ty]=pt(a,-210);x.save();x.translate(tx,ty);x.rotate(ang);x.translate(-tx,-ty);x.strokeStyle='#2b202788';x.beginPath();const l=pt(a-.09,-170),r=pt(a+.09,-170);x.moveTo(l[0],l[1]);x.lineTo(tx,ty);x.lineTo(r[0],r[1]);x.stroke();
+  for(let j=0;j<N;j++){const a1=a-half+j*half*2/N,p=pt(a1,-170),q=pt(a1+half*2/N,-170),b=pt(a1,130),w=q[0]-p[0]+.6,h=b[1]-p[1];
+   x.fillStyle='#0003';x.fillRect(p[0]+6,p[1]+10,w,h);
+   if(m)x.drawImage(m,j*m.width/N,0,m.width/N,m.height,p[0],p[1],w,h);else{x.fillStyle=['#8a3b2e','#2f4a44','#b07a2a'][i%3];x.fillRect(p[0],p[1],w,h)}}
+  if(rank(s)<2){const[bx,by,bs]=pt(a+half,-170);x.fillStyle='#b59a6a';x.beginPath();x.arc(bx,by,34*bs,0,7);x.fill();x.fillStyle='#171015';x.textAlign='center';x.font=`800 ${22*bs}px 'Big Shoulders Display',sans-serif`;x.fillText('2027',bx,by+8*bs)}x.restore();x.globalAlpha=.16;const[rx,ry,rs]=pt(a,420);if(m)x.drawImage(m,rx-130*rs,ry-40*rs,260*rs,80*rs);x.globalAlpha=1;const[lx,ly]=pt(a,180);x.fillStyle='#2b2027';x.textAlign='center';x.font=`${Math.max(9,17*sc)}px Newsreader,serif`;x.fillText(s.title.slice(0,26),lx,ly)}
+ if(lit<1){x.fillStyle=`rgba(10,6,9,${(1-lit)*(lit>.3&&lit<.4?.5:.92)})`;x.fillRect(0,0,W,H)}
+ if(n&&mid!==cur){cur=mid;const s=songs[mid];$('#room').textContent=ROOMS[rank(s)];letters($('#t'),s.title);$('#a').textContent=s.artist}}
+function loop(){
+ if(lit<1){lit=calm?1:Math.min(1,lit+.012);dirty=true}
+ const max=Math.max(0,songs.length-1);goal=Math.max(0,Math.min(max,goal));
+ if(!drag){if(Math.abs(vel)>.0005||Math.abs(goal-pos)>.001){vel=(vel+(goal-pos)*.018)*.82;pos+=vel;dirty=true}else if(pending!==null){const i=pending;pending=null;open(i)}}
+ pos=Math.max(0,Math.min(max,pos));
+ if(!calm){angV=(angV-ang*.07-(drag?vel*.3:vel)*.035)*.93;ang=Math.max(-.12,Math.min(.12,ang+angV));if(Math.abs(ang)+Math.abs(angV)>.0008)dirty=true;else ang=0}
+ if(dirty){dirty=false;draw()}requestAnimationFrame(loop)}
+function spin(){const n=songs.length;if(!n)return;const t=Math.random()*n|0;pos=t>=18?t-18:Math.min(n-1,t+18);goal=pending=t;vel=0}
+function room(list){songs=list;pos=Math.min(9,list.length-1);goal=vel=0;cur=-1;lit=.25;pending=null;$('#count').textContent=list.length+' songs';$('#browse').hidden=true;dirty=true}
+function browse(){const q=$('#who').value.toLowerCase(),by=new Map();every.forEach(s=>s.artist.split(', ').forEach(n=>by.set(n,[...(by.get(n)||[]),s])));
+ const rows=[['Everything',every],['To watch in 2027',every.filter(s=>rank(s)<2)],...[...by].sort((a,b)=>b[1].length-a[1].length)].filter(r=>r[0].toLowerCase().includes(q));
+ $('#list').replaceChildren(...rows.map(([n,l],i)=>{const b=document.createElement('button');b.append(n,Object.assign(document.createElement('span'),{textContent:l.length}));b.style.animationDelay=Math.min(i*35,500)+'ms';b.onclick=()=>room(l);return b}));$('#browse').hidden=false}
+$('#rooms').onclick=browse;$('#who').oninput=browse;$('#shut').onclick=()=>$('#browse').hidden=true;
+const step=d=>{vel=0;goal=Math.round(goal)+d};
+function open(i){const s=songs[i],L=$('#look');if(!s)return;
+ L.innerHTML='<div class="sleeve"><div class="disc"></div>'+(s.cover?'<img alt="">':'<div class="ph"></div>')+'</div>'+'<h1></h1><p></p>'+(s.id?`<iframe title="Spotify player" allow="encrypted-media" src="https://open.spotify.com/embed/track/${s.id}"></iframe><br>`:'')+'<button id="share">Share this one</button><button id="back">Step back</button>';
+ if(s.cover)L.querySelector('img').src=s.cover;
+ L.insertAdjacentHTML('afterbegin','<div class="bg"></div>');L.querySelector('.bg').style.background=s.cover?`center/cover url("${s.cover}")`:'radial-gradient(#8a3b2e,#171015 70%)';
+ const sl=L.querySelector('.sleeve');L.onpointermove=e=>{if(!calm)sl.style.transform=`translateX(-10%) perspective(600px) rotateY(${(e.clientX/W-.5)*28}deg) rotateX(${(.3-e.clientY/H)*18}deg)`};
+ const add=(tag,text,to=L)=>{const e=document.createElement(tag);e.textContent=text;to.append(e);return e};
+ add('p',[s.album,s.year,s.ms&&Math.floor(s.ms/60000)+':'+String(Math.floor(s.ms/1000)%60).padStart(2,'0')].filter(Boolean).join(', '));
+ const who=add('div','');who.className='who';
+ if(s.aid)fetch('/api/artist?id='+s.aid).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(d.image)add('img','',who).src=d.image;add('p',d.genres.join(', '),who);const l=add('a','Open '+d.name+' on Spotify',who);l.className='b';l.href=d.url;l.target='_blank'}).catch(()=>{});
+ const name=s.artist.split(', ')[0],more=every.filter(o=>o!==s&&o.artist.split(', ').includes(name));
+ if(more.length){add('p',more.length+' more from '+name+' on this wall');const b=add('button','Walk into their room');b.onclick=()=>{$('#back').click();room(every.filter(o=>o.artist.split(', ').includes(name)))}}
+ const f=L.querySelector('iframe');
+ if(f&&API){const slot=document.createElement('div');f.replaceWith(slot);let jumped=false;
+  API.createController(slot,{uri:'spotify:track:'+s.id,height:152},k=>{if(L.hidden)return k.destroy();ctl=k;k.addListener('ready',()=>k.play());
+   k.addListener('playback_update',e=>{if(!jumped&&!e.data.isPaused&&e.data.duration>40000){jumped=true;k.seek(Math.round(CHORUS[s.id]??e.data.duration*.0003))}})})}
+ if(s.id)L.querySelector('h1').insertAdjacentHTML('beforebegin','<div class="eq">'+[0,.3,.1,.4,.2,.35,.05].map(d=>`<i style="animation-delay:-${d}s"></i>`).join('')+'</div>');letters(L.querySelector('h1'),s.title);L.querySelector('p').textContent=s.artist;L.hidden=false;
+ $('#back').onclick=()=>{ctl?.destroy();ctl=null;L.hidden=true;L.innerHTML=''};
+ $('#share').onclick=e=>{const url=location.origin+location.pathname+'?s='+(s.id||''),text=s.title+' by '+s.artist;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard.writeText(url).then(()=>e.target.textContent='Link copied')};$('#back').focus()}
+c.onpointerdown=e=>{pending=null;c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,l:e.clientX,m:0};vel=0};
+c.onpointermove=e=>{if(!drag)return;const d=-(e.clientX-drag.l)/(W*.42);drag.l=e.clientX;drag.m=Math.max(drag.m,Math.abs(e.clientX-drag.x));pos+=d;vel=d;dirty=true};
+c.onpointerup=e=>{if(!drag)return;const tap=drag.m<8;drag=null;goal=Math.round(pos+vel*6);
+ if(tap){vel=0;const i=[0,-1,1,-2,2].map(k=>Math.round(pos)+k).find(i=>Math.abs(e.clientX-pt((i-pos)*STEP,0)[0])<pt((i-pos)*STEP,0)[2]*150&&e.clientY<H*.65);if(songs[i]){goal=i;open(i)}}};
+c.onpointercancel=()=>{drag=null;goal=Math.round(pos)};
+addEventListener('wheel',e=>{if($('#look').hidden){vel=0;pos+=(e.deltaX+e.deltaY)/300;goal=Math.round(pos);dirty=true}});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#back')?.click();if(e.target.id==='q'||!$('#look').hidden)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+$('#spin').onclick=spin;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#open').onclick=()=>open(Math.round(pos));
+$('#q').onchange=e=>{const q=e.target.value.toLowerCase(),i=songs.findIndex(s=>(s.title+' '+s.artist).toLowerCase().includes(q));if(q&&i>=0){pos=Math.max(0,i-3);goal=i;e.target.blur()}else e.target.value='',e.target.placeholder='Not on the wall'};
+fetch('/api/playlist').then(r=>r.ok?r.json():Promise.reject()).then(d=>d.songs).catch(()=>[{title:'La Vie',artist:'Easekid'},...Array.from({length:14},(_,i)=>({title:'Song '+(i+1),artist:'Preview frame'}))])
+.then(all=>{songs=every=all.sort((a,b)=>rank(a)-rank(b));$('#count').textContent=songs.length+(songs[0]?.id?' songs':' preview frames');
+ const i=songs.findIndex(s=>s.id===new URLSearchParams(location.search).get('s'));if(i>=0){pos=goal=i;open(i)}dirty=true;loop()});
+</script></body></html>

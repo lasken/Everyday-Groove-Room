@@ -30,14 +30,16 @@ h1,#look h1{font-family:Oswald,sans-serif;font-weight:600;text-transform:upperca
 #open{border:0;border-bottom:1px solid;border-radius:0;text-transform:uppercase;letter-spacing:.12em;padding:8px 0}
 #spin{background:none;color:#efe9e1;border:1px solid #efe9e155}
 footer::after{content:'SWIPE TO MOVE · TAP A COVER';display:block;margin-top:12px;font-size:10px;letter-spacing:.18em;opacity:.45}
-</style></head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
+</style><style>#pp{display:block;margin:14px auto;min-width:160px;min-height:48px;background:#efe9e1;color:#121520;border:0}#look:not(.playing) .disc:after,#look:not(.playing) .eq i{animation-play-state:paused}</style>
+</head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
 <header><button id="rooms">Rooms</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
 <footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button></footer>
 <div id="browse" hidden><button id="shut">Close</button> <input id="who" placeholder="Find an artist" aria-label="Find an artist"><div id="list"></div></div>
 <div id="look" role="dialog" aria-modal="true" hidden></div>
+<script>window.onSpotifyIframeApiReady=a=>window.spotifyAPI=a</script>
 <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
 <script>
-let API,ctl,every=[];window.onSpotifyIframeApiReady=a=>API=a;
+let ctl,every=[];
 const CHORUS={}; // exact chorus starts, in seconds: {trackId: 52}
 function letters(el,t){el.setAttribute("aria-label",t);el.replaceChildren(...[...t].map((ch,i)=>{const e=document.createElement("span");e.className="ch";e.textContent=ch;e.style.animationDelay=Math.min(i*22,600)+"ms";return e}))}
 const WATCH=['easekid','adeee','psamuel','makamusic','indi']; // add more names here
@@ -92,9 +94,13 @@ function open(i){const s=songs[i],L=$('#look');if(!s)return;
  const name=s.artist.split(', ')[0],more=every.filter(o=>o!==s&&o.artist.split(', ').includes(name));
  if(more.length){add('p',more.length+' more from '+name+' on this wall');const b=add('button','Walk into their room');b.onclick=()=>{$('#back').click();room(every.filter(o=>o.artist.split(', ').includes(name)))}}
  const f=L.querySelector('iframe');
- if(f&&API){const slot=document.createElement('div');f.replaceWith(slot);let jumped=false;
-  API.createController(slot,{uri:'spotify:track:'+s.id,height:152},k=>{if(L.hidden)return k.destroy();ctl=k;k.addListener('ready',()=>k.play());
-   k.addListener('playback_update',e=>{if(!jumped&&!e.data.isPaused&&e.data.duration>40000){jumped=true;k.seek(Math.round(CHORUS[s.id]??e.data.duration*.0003))}})})}
+ const sleeve=L.querySelector('.sleeve');L.classList.remove('playing');if(f)sleeve.after(f);
+ const API=window.spotifyAPI;
+ if(f&&API){const slot=document.createElement('div');f.replaceWith(slot);
+  const pp=document.createElement('button');pp.id='pp';pp.textContent='Loading…';pp.disabled=true;sleeve.after(pp);let jumped=false;
+  API.createController(slot,{uri:'spotify:track:'+s.id,height:152},k=>{if(L.hidden)return k.destroy();ctl=k;const toggle=()=>k.togglePlay();pp.onclick=sleeve.onclick=toggle;
+   k.addListener('ready',()=>{pp.disabled=false;pp.textContent='▶ Play';k.play()});
+   k.addListener('playback_update',e=>{const on=!e.data.isPaused&&!e.data.isBuffering;L.classList.toggle('playing',on);pp.textContent=on?'❚❚ Pause':'▶ Play';if(!jumped&&!e.data.isPaused&&e.data.duration>40000){jumped=true;k.seek(Math.round(CHORUS[s.id]??e.data.duration*.0003))}})})}
  if(s.id)L.querySelector('h1').insertAdjacentHTML('beforebegin','<div class="eq">'+[0,.3,.1,.4,.2,.35,.05].map(d=>`<i style="animation-delay:-${d}s"></i>`).join('')+'</div>');letters(L.querySelector('h1'),s.title);L.querySelector('p').textContent=s.artist;L.hidden=false;
  $('#back').onclick=()=>{ctl?.destroy();ctl=null;L.hidden=true;L.innerHTML=''};
  $('#share').onclick=e=>{const url=location.origin+location.pathname+'?s='+(s.id||''),text=s.title+' by '+s.artist;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard.writeText(url).then(()=>e.target.textContent='Link copied')};$('#back').focus()}

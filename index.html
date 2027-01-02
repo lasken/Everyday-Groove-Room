@@ -42,7 +42,7 @@ header input{width:104px}#count{display:none}header button{margin:0}
 </style>
 </head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
 <header><button id="rooms">Rooms</button><button id="watch">★ 2027</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
-<footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button></footer>
+<footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button><button id="mine">My crate</button></footer>
 <div id="browse" hidden><button id="shut">Close</button> <input id="who" placeholder="Find an artist" aria-label="Find an artist"><div id="list"></div></div>
 <div id="look" role="dialog" aria-modal="true" hidden></div>
 <script>window.onSpotifyIframeApiReady=a=>window.spotifyAPI=a</script>
@@ -97,6 +97,22 @@ function browse(){const q=$('#who').value.toLowerCase(),by=new Map();every.forEa
  $('#list').replaceChildren(...rows.map(([n,l],i)=>{const b=document.createElement('button');b.append(n,Object.assign(document.createElement('span'),{textContent:l.length}));b.style.animationDelay=Math.min(i*35,500)+'ms';b.onclick=()=>l.length&&room(l);return b}));$('#browse').hidden=false}
 $('#rooms').onclick=browse;$('#watch').onclick=()=>{const l=every.filter(s=>rank(s)<2);if(l.length)room(l)};$('#who').oninput=browse;$('#shut').onclick=()=>$('#browse').hidden=true;
 const step=d=>{vel=0;goal=Math.round(goal)+d};
+async function poster(list){const cv=document.createElement('canvas');cv.width=1080;cv.height=1920;const g=cv.getContext('2d');
+ g.fillStyle='#121520';g.fillRect(0,0,1080,1920);g.fillStyle='#f6f4ef';g.textAlign='center';g.font='600 64px Oswald,sans-serif';g.fillText('MY '+list.length+' FROM THIS ROOM',540,130);
+ await Promise.all(list.map((s,i)=>new Promise(done=>{const X=150+i%2*420,Y=190+Math.floor(i/2)*330,m=new Image();
+  const label=()=>{g.fillStyle='#f6f4ef';g.font="22px 'IBM Plex Mono',monospace";g.fillText(s.title.slice(0,24),X+180,Y+290);done()};
+  g.fillStyle='#29292e';g.fillRect(X+50,Y,260,260);if(!s.cover)return label();
+  m.crossOrigin='anonymous';m.onload=()=>{g.drawImage(m,X+50,Y,260,260);label()};m.onerror=label;m.src=s.cover+'?poster'})));
+ g.font="28px 'IBM Plex Mono',monospace";g.fillText(location.host,540,1880);return new Promise(r=>cv.toBlob(r,'image/png'))}
+function myCrate(){const list=every.filter(s=>crate.includes(s.id)).slice(-10),L=$('#look');
+ L.innerHTML='<h1>My crate</h1><p></p>';L.querySelector('p').textContent=list.length?list.map(s=>s.title).join(' · '):'Open a song and tap ♡ to start your 10.';
+ const add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);L.append(b);return b};
+ if(list.length){const url=location.origin+location.pathname+'?crate='+list.map(s=>s.id).join(',');
+  add('Walk through them',()=>{L.hidden=true;room(list)});
+  add('Share link',b=>{if(navigator.share)navigator.share({text:'My '+list.length+' from this room',url}).catch(()=>{});else navigator.clipboard.writeText(url).then(()=>b.textContent='Link copied')});
+  let file;const pic=add('Making picture…',()=>{if(navigator.canShare?.({files:[file]}))navigator.share({files:[file],text:url}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}});
+  pic.disabled=true;poster(list).then(b=>{file=new File([b],'my-crate.png',{type:'image/png'});pic.disabled=false;pic.textContent='Share picture'})}
+ add('Step back',()=>L.hidden=true).id='back';L.hidden=false}
 function open_x(s){window.open('https://twitter.com/intent/tweet?'+new URLSearchParams({text:(rank(s)<2?'One to watch in 2027: ':'On rotation: ')+s.title+' by '+s.artist,url:location.origin+location.pathname+'?s='+s.id}),'_blank')}
 function open(i){const s=songs[i],L=$('#look');if(!s)return;
  L.innerHTML='<div class="sleeve"><div class="disc"></div>'+(s.cover?'<img alt="">':'<div class="ph"></div>')+'</div>'+'<h1></h1><p></p>'+(s.id?`<iframe title="Spotify player" allow="encrypted-media" src="https://open.spotify.com/embed/track/${s.id}"></iframe><br>`:'')+'<button id="share">Share this one</button><button id="back">Step back</button>';
@@ -132,9 +148,5 @@ c.onpointerup=e=>{if(!drag)return;const tap=drag.m<8;drag=null;goal=Math.round(p
 c.onpointercancel=()=>{drag=null;goal=Math.round(pos)};
 addEventListener('wheel',e=>{if($('#look').hidden){vel=0;pos+=(e.deltaX+e.deltaY)/300;goal=Math.round(pos);dirty=true}});
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#back')?.click();if(e.target.id==='q'||!$('#look').hidden)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
-$('#spin').onclick=spin;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#open').onclick=()=>open(Math.round(pos));
-$('#q').onchange=e=>{const q=e.target.value.toLowerCase(),i=songs.findIndex(s=>(s.title+' '+s.artist).toLowerCase().includes(q));if(q&&i>=0){pos=Math.max(0,i-3);goal=i;e.target.blur()}else e.target.value='',e.target.placeholder='Not on the wall'};
-fetch('/api/playlist').then(r=>r.ok?r.json():Promise.reject()).then(d=>d.songs).catch(()=>[{title:'La Vie',artist:'Easekid'},...Array.from({length:14},(_,i)=>({title:'Song '+(i+1),artist:'Preview frame'}))])
-.then(all=>{songs=every=all.sort((a,b)=>rank(a)-rank(b));$('#count').textContent=songs.length+(songs[0]?.id?' songs':' preview frames');
- const i=songs.findIndex(s=>s.id===new URLSearchParams(location.search).get('s'));if(i>=0){pos=goal=i;open(i)}dirty=true;loop()});
-</script></body></html>
+$('#spin').onclick=spin;$('#mine').onclick=myCrate;$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#open').onclick=()=>open(Math.round(pos));
+$('#q').onchange=e=>{const q=e.target.value.toLowerCase(),i=songs.findIndex(s=>(s.title+' '+s.artis

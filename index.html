@@ -31,6 +31,14 @@ h1,#look h1{font-family:Oswald,sans-serif;font-weight:600;text-transform:upperca
 #spin{background:none;color:#efe9e1;border:1px solid #efe9e155}
 footer::after{content:'SWIPE TO MOVE · TAP A COVER';display:block;margin-top:12px;font-size:10px;letter-spacing:.18em;opacity:.45}
 </style><style>#pp{display:block;margin:14px auto;min-width:160px;min-height:48px;background:#efe9e1;color:#121520;border:0}#look:not(.playing) .disc:after,#look:not(.playing) .eq i{animation-play-state:paused}</style>
+<style>
+#look{padding:32px 20px 64px}#look h1{margin:12px 0 8px;font-size:2.2rem}#look p{margin:8px 0;line-height:1.6}
+#look iframe{display:block;margin:14px auto}#look>button,#look .who a{margin:14px 6px 0;min-height:44px}
+#look .who{margin:32px auto;padding-top:28px;border-top:1px solid #efe9e133;max-width:420px}
+#look .who img{width:104px;height:104px;margin:0 auto 14px;aspect-ratio:1;object-fit:cover;box-shadow:0 0 0 3px #b59a6a}
+#look .who a{display:inline-block;box-sizing:border-box}
+#look>#pp{display:block;margin:20px auto}
+</style>
 </head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
 <header><button id="rooms">Rooms</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
 <footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button></footer>
@@ -88,7 +96,7 @@ function open(i){const s=songs[i],L=$('#look');if(!s)return;
  L.insertAdjacentHTML('afterbegin','<div class="bg"></div>');L.querySelector('.bg').style.background=s.cover?`center/cover url("${s.cover}")`:'radial-gradient(#8a3b2e,#171015 70%)';
  const sl=L.querySelector('.sleeve');L.onpointermove=e=>{if(!calm)sl.style.transform=`translateX(-10%) perspective(600px) rotateY(${(e.clientX/W-.5)*28}deg) rotateX(${(.3-e.clientY/H)*18}deg)`};
  const add=(tag,text,to=L)=>{const e=document.createElement(tag);e.textContent=text;to.append(e);return e};
- add('p',[s.album,s.year,s.ms&&Math.floor(s.ms/60000)+':'+String(Math.floor(s.ms/1000)%60).padStart(2,'0')].filter(Boolean).join(', '));
+ L.querySelector('p').after(add('p',[s.album,s.year,s.ms&&Math.floor(s.ms/60000)+':'+String(Math.floor(s.ms/1000)%60).padStart(2,'0')].filter(Boolean).join(', ')));
  const who=add('div','');who.className='who';
  if(s.aid)fetch('/api/artist?id='+s.aid).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(d.image)add('img','',who).src=d.image;add('p',d.genres.join(', '),who);const l=add('a','Open '+d.name+' on Spotify',who);l.className='b';l.href=d.url;l.target='_blank'}).catch(()=>{});
  const name=s.artist.split(', ')[0],more=every.filter(o=>o!==s&&o.artist.split(', ').includes(name));
@@ -98,7 +106,8 @@ function open(i){const s=songs[i],L=$('#look');if(!s)return;
  const API=window.spotifyAPI;
  if(f&&API){const slot=document.createElement('div');f.replaceWith(slot);
   const pp=document.createElement('button');pp.id='pp';pp.textContent='Loading…';pp.disabled=true;sleeve.after(pp);let jumped=false;
-  API.createController(slot,{uri:'spotify:track:'+s.id,height:152},k=>{if(L.hidden)return k.destroy();ctl=k;const toggle=()=>k.togglePlay();pp.onclick=sleeve.onclick=toggle;
+  const giveUp=setTimeout(()=>{if(!pp.isConnected||!pp.disabled)return;pp.remove();const p=document.createElement('iframe');p.title='Spotify player';p.allow='autoplay; encrypted-media';p.src='https://open.spotify.com/embed/track/'+s.id;sleeve.after(p)},6000);
+  API.createController(slot,{uri:'spotify:track:'+s.id,height:152},k=>{if(!pp.isConnected)return k.destroy();ctl=k;clearTimeout(giveUp);const toggle=()=>k.togglePlay();pp.onclick=sleeve.onclick=toggle;
    k.addListener('ready',()=>{pp.disabled=false;pp.textContent='▶ Play';k.play()});
    k.addListener('playback_update',e=>{const on=!e.data.isPaused&&!e.data.isBuffering;L.classList.toggle('playing',on);pp.textContent=on?'❚❚ Pause':'▶ Play';if(!jumped&&!e.data.isPaused&&e.data.duration>40000){jumped=true;k.seek(Math.round(CHORUS[s.id]??e.data.duration*.0003))}})})}
  if(s.id)L.querySelector('h1').insertAdjacentHTML('beforebegin','<div class="eq">'+[0,.3,.1,.4,.2,.35,.05].map(d=>`<i style="animation-delay:-${d}s"></i>`).join('')+'</div>');letters(L.querySelector('h1'),s.title);L.querySelector('p').textContent=s.artist;L.hidden=false;

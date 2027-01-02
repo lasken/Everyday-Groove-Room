@@ -32,6 +32,7 @@ h1,#look h1{font-family:Oswald,sans-serif;font-weight:600;text-transform:upperca
 footer::after{content:'SWIPE TO MOVE · TAP A COVER';display:block;margin-top:12px;font-size:10px;letter-spacing:.18em;opacity:.45}
 </style><style>#pp{display:block;margin:14px auto;min-width:160px;min-height:48px;background:#efe9e1;color:#121520;border:0}#look:not(.playing) .disc:after,#look:not(.playing) .eq i{animation-play-state:paused}</style>
 <style>
+header input{width:104px}#count{display:none}header button{margin:0}
 #look{padding:32px 20px 64px}#look h1{margin:12px 0 8px;font-size:2.2rem}#look p{margin:8px 0;line-height:1.6}
 #look iframe{display:block;margin:14px auto}#look>button,#look .who a{margin:14px 6px 0;min-height:44px}
 #look .who{margin:32px auto;padding-top:28px;border-top:1px solid #efe9e133;max-width:420px}
@@ -40,7 +41,7 @@ footer::after{content:'SWIPE TO MOVE · TAP A COVER';display:block;margin-top:12
 #look>#pp{display:block;margin:20px auto}
 </style>
 </head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
-<header><button id="rooms">Rooms</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
+<header><button id="rooms">Rooms</button><button id="watch">★ 2027</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
 <footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous">←</button><button id="open">Look closer</button><button id="next" aria-label="Next">→</button><br><button id="spin">Spin the room</button></footer>
 <div id="browse" hidden><button id="shut">Close</button> <input id="who" placeholder="Find an artist" aria-label="Find an artist"><div id="list"></div></div>
 <div id="look" role="dialog" aria-modal="true" hidden></div>
@@ -50,11 +51,17 @@ footer::after{content:'SWIPE TO MOVE · TAP A COVER';display:block;margin-top:12
 let ctl,every=[];
 const CHORUS={}; // exact chorus starts, in seconds: {trackId: 52}
 function letters(el,t){el.setAttribute("aria-label",t);el.replaceChildren(...[...t].map((ch,i)=>{const e=document.createElement("span");e.className="ch";e.textContent=ch;e.style.animationDelay=Math.min(i*22,600)+"ms";return e}))}
-const WATCH=['easekid','adeee','psamuel','makamusic','indi']; // add more names here
+const WATCH=['Easekid','Adeee','Adeeeee','Psamuel','Makamusic','Indi','Wavestar','Scottyolorin','Txmmyily','Deto Black','Egertton','Lovn','Dina Ayada']; // add more names here
+const SUBMIT_URL=''; // your X profile or a form link: shows a "Get your song on this wall" button
+const norm=n=>n.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1'),isWatch=n=>WATCH.some(w=>norm(w)===norm(n));
+let crate=[];try{crate=JSON.parse(localStorage.getItem('crate'))||[]}catch{}
+function gems(){const by={};every.forEach(s=>s.artist.split(', ').forEach(n=>(by[n]=by[n]||[]).push(s)));
+ const day=Math.floor(Date.now()/864e5),mix=s=>[...(s.id||s.title)].reduce((v,c)=>(v*31+c.charCodeAt(0))%100003,day);
+ return [...new Set(Object.keys(by).filter(n=>by[n].length===1&&!isWatch(n)).map(n=>by[n][0]))].sort((a,b)=>mix(a)-mix(b)).slice(0,20)}
 const $=s=>document.querySelector(s),c=$('#c'),x=c.getContext('2d'),STEP=.38,imgs=new Map();
 let songs=[],pos=0,goal=0,vel=0,drag=null,W,H,cur=-1,dirty=true,ang=0,angV=0,lit=0,pending=null;
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const rank=s=>{const n=s.artist.toLowerCase().split(', ');return n.includes('easekid')?0:n.some(a=>WATCH.includes(a))?1:2};
+const rank=s=>{const n=s.artist.split(', ');return n.some(a=>norm(a)==='easekid')?0:n.some(isWatch)?1:2};
 const ROOMS=['Easekid, to watch in 2027','To watch in 2027','On everyday rotation'];
 function size(){const r=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0);dirty=true}
 addEventListener('resize',size);size();
@@ -86,10 +93,11 @@ function loop(){
 function spin(){const n=songs.length;if(!n)return;const t=Math.random()*n|0;pos=t>=18?t-18:Math.min(n-1,t+18);goal=pending=t;vel=0}
 function room(list){songs=list;pos=Math.min(9,list.length-1);goal=vel=0;cur=-1;lit=.25;pending=null;$('#count').textContent=list.length+' songs';$('#browse').hidden=true;dirty=true}
 function browse(){const q=$('#who').value.toLowerCase(),by=new Map();every.forEach(s=>s.artist.split(', ').forEach(n=>by.set(n,[...(by.get(n)||[]),s])));
- const rows=[['Everything',every],['To watch in 2027',every.filter(s=>rank(s)<2)],...[...by].sort((a,b)=>b[1].length-a[1].length)].filter(r=>r[0].toLowerCase().includes(q));
- $('#list').replaceChildren(...rows.map(([n,l],i)=>{const b=document.createElement('button');b.append(n,Object.assign(document.createElement('span'),{textContent:l.length}));b.style.animationDelay=Math.min(i*35,500)+'ms';b.onclick=()=>room(l);return b}));$('#browse').hidden=false}
-$('#rooms').onclick=browse;$('#who').oninput=browse;$('#shut').onclick=()=>$('#browse').hidden=true;
+ const rows=[['Everything',every],['To watch in 2027',every.filter(s=>rank(s)<2)],['Hidden gems, new mix daily',gems()],['My crate',every.filter(s=>crate.includes(s.id))],...[...by].sort((a,b)=>isWatch(b[0])-isWatch(a[0])||b[1].length-a[1].length).map(([n,l])=>[isWatch(n)?'★ '+n:n,l])].filter(r=>r[0].toLowerCase().includes(q));
+ $('#list').replaceChildren(...rows.map(([n,l],i)=>{const b=document.createElement('button');b.append(n,Object.assign(document.createElement('span'),{textContent:l.length}));b.style.animationDelay=Math.min(i*35,500)+'ms';b.onclick=()=>l.length&&room(l);return b}));$('#browse').hidden=false}
+$('#rooms').onclick=browse;$('#watch').onclick=()=>{const l=every.filter(s=>rank(s)<2);if(l.length)room(l)};$('#who').oninput=browse;$('#shut').onclick=()=>$('#browse').hidden=true;
 const step=d=>{vel=0;goal=Math.round(goal)+d};
+function open_x(s){window.open('https://twitter.com/intent/tweet?'+new URLSearchParams({text:(rank(s)<2?'One to watch in 2027: ':'On rotation: ')+s.title+' by '+s.artist,url:location.origin+location.pathname+'?s='+s.id}),'_blank')}
 function open(i){const s=songs[i],L=$('#look');if(!s)return;
  L.innerHTML='<div class="sleeve"><div class="disc"></div>'+(s.cover?'<img alt="">':'<div class="ph"></div>')+'</div>'+'<h1></h1><p></p>'+(s.id?`<iframe title="Spotify player" allow="encrypted-media" src="https://open.spotify.com/embed/track/${s.id}"></iframe><br>`:'')+'<button id="share">Share this one</button><button id="back">Step back</button>';
  if(s.cover)L.querySelector('img').src=s.cover;
@@ -99,6 +107,10 @@ function open(i){const s=songs[i],L=$('#look');if(!s)return;
  L.querySelector('p').after(add('p',[s.album,s.year,s.ms&&Math.floor(s.ms/60000)+':'+String(Math.floor(s.ms/1000)%60).padStart(2,'0')].filter(Boolean).join(', ')));
  const who=add('div','');who.className='who';
  if(s.aid)fetch('/api/artist?id='+s.aid).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(d.image)add('img','',who).src=d.image;add('p',d.genres.join(', '),who);const l=add('a','Open '+d.name+' on Spotify',who);l.className='b';l.href=d.url;l.target='_blank'}).catch(()=>{});
+ const save=add('button','');const label=()=>save.textContent=crate.includes(s.id)?'♥ In my crate':'♡ Save to my crate';label();
+ save.onclick=()=>{crate=crate.includes(s.id)?crate.filter(v=>v!==s.id):[...crate,s.id];try{localStorage.setItem('crate',JSON.stringify(crate))}catch{}label()};
+ const post=add('button','Post on X');post.onclick=()=>open_x(s);
+ if(SUBMIT_URL){const a=add('a','Get your song on this wall');a.className='b';a.href=SUBMIT_URL;a.target='_blank'}
  const name=s.artist.split(', ')[0],more=every.filter(o=>o!==s&&o.artist.split(', ').includes(name));
  if(more.length){add('p',more.length+' more from '+name+' on this wall');const b=add('button','Walk into their room');b.onclick=()=>{$('#back').click();room(every.filter(o=>o.artist.split(', ').includes(name)))}}
  const f=L.querySelector('iframe');

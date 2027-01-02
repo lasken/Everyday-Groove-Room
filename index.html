@@ -43,9 +43,10 @@ header input{width:104px}#count{display:none}header button{margin:0}
 <style>#prev,#next{width:56px;height:56px;display:inline-grid;place-items:center;color:#f6f4ef;border-color:#efe9e188;transition:transform .15s}#prev:active,#next:active{transform:scale(.9);background:#efe9e122}</style>
 </head><body><canvas id="c" aria-label="Curved wall of album covers. Swipe or use arrow keys."></canvas>
 <header><button id="rooms">Rooms</button><button id="watch">★ 2027</button><span id="count"></span><input id="q" placeholder="Find a song" aria-label="Find a song or artist"></header>
-<footer aria-live="polite"><p id="room"></p><h1 id="t"></h1><p id="a"></p><button id="prev" aria-label="Previous"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button id="open">Look closer</button><button id="next" aria-label="Next"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button><br><button id="spin">Spin the room</button><button id="mine">My crate</button></footer>
+<footer aria-live="polite"><p id="err" role="alert"></p><p id="room"></p><h1 id="t">Opening the room…</h1><p id="a"></p><button id="prev" aria-label="Previous"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button id="open">Look closer</button><button id="next" aria-label="Next"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button><br><button id="spin">Spin the room</button><button id="mine">My crate</button></footer>
 <div id="browse" hidden><button id="shut">Close</button> <input id="who" placeholder="Find an artist" aria-label="Find an artist"><div id="list"></div></div>
 <div id="look" role="dialog" aria-modal="true" hidden></div>
+<script>const report=m=>document.getElementById('err').textContent=m;addEventListener('error',e=>e.message&&report('Page error: '+e.message+' (line '+e.lineno+')'));addEventListener('unhandledrejection',e=>report('Page error: '+e.reason))</script>
 <script>window.onSpotifyIframeApiReady=a=>window.spotifyAPI=a</script>
 <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
 <script>
@@ -143,6 +144,4 @@ function open(i){const s=songs[i],L=$('#look');if(!s)return;
  $('#back').onclick=()=>{ctl?.destroy();ctl=null;L.hidden=true;L.innerHTML=''};
  $('#share').onclick=e=>{const url=location.origin+location.pathname+'?s='+(s.id||''),text=s.title+' by '+s.artist;if(navigator.share)navigator.share({text,url}).catch(()=>{});else navigator.clipboard.writeText(url).then(()=>e.target.textContent='Link copied')};$('#back').focus()}
 c.onpointerdown=e=>{pending=null;c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,l:e.clientX,m:0};vel=0};
-c.onpointermove=e=>{if(!drag)return;const d=-(e.clientX-drag.l)/(W*.42);drag.l=e.clientX;drag.m=Math.max(drag.m,Math.abs(e.clientX-drag.x));pos+=d;vel=d;dirty=true};
-c.onpointerup=e=>{if(!drag)return;const tap=drag.m<8;drag=null;goal=Math.round(pos+vel*6);
- if(tap){vel=0;const i=[0,-1,1,-2,2].map(k=>Math.round(pos)+k).find(i=>Math.abs(e.clientX-pt((i-pos)*STEP,0)[0])<pt((i-pos)*STEP,0)[2]*150&&e.clientY<H*.65);if(songs[i]){goal=i;op
+c.onpointermove=e=>{if(!drag)return;const d=-(e.clientX-drag.l)/(W*.42);drag.l=e.clientX;drag.m=Math.max(drag.m,Math.abs(e.clientX-drag.x));po
